@@ -42,6 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         let login = item("Ouvrir à la connexion", #selector(toggleLoginItem))
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        login.image = NSImage(systemSymbolName: "power", accessibilityDescription: nil)
         menu.addItem(login)
         menu.addItem(item("Quitter Tray", #selector(quitClicked)))
     }

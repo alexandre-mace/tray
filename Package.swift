@@ -15,7 +15,7 @@ func tool(_ name: String) -> Package.Dependency {
 
 let package = Package(
     name: "tray",
-    platforms: [.macOS("14.2")],
+    platforms: [.macOS("14.4")],
     dependencies: ["vitals", "backpack", "mirror", "casque"].map(tool),
     targets: [
         .executableTarget(name: "Tray", dependencies: [
