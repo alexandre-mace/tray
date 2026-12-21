@@ -32,25 +32,62 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         backpack.stop()
     }
 
+    /// Relancer Tray (depuis Raycast, le Finder) ouvre son menu.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        guard let button = statusItem.button else { return false }
+        NSApp.activate(ignoringOtherApps: true)
+        // performClick n'ouvre pas le menu d'une app qui n'est pas au premier plan.
+        DispatchQueue.main.async {
+            self.menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.height + 5), in: button)
+        }
+        return false
+    }
+
+    /// Le menu suit les menus Son et Bluetooth de macOS : le titre, les mesures, une rangée par
+    /// outil, puis les réglages.
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        section("Vitals", vitals.menuItems())
-        section("Backpack", backpack.menuItems())
-        section("Mirror", [mirror.openItem()] + mirror.settingsItems())
-        section("Casque", casque.menuItems())
+        add(TitleView("Vitals"))
+        add(vitals.card(width: rowWidth))
+        menu.addItem(.separator())
+
+        let backpack = backpack, mirror = mirror, casque = casque
+        add(ModuleRow(icon: symbol("backpack"), title: "Mode sac à dos", hasSwitch: true,
+                      state: { .init(on: backpack.active, subtitle: backpack.subtitle) },
+                      action: backpack.toggle))
+        add(ModuleRow(icon: MirrorTool.icon(size: 16), title: "Se voir", hasSwitch: false, closesMenu: true,
+                      state: { .init(on: false, subtitle: mirror.cameraName) },
+                      action: mirror.openAfterMenu))
+        add(ModuleRow(icon: symbol(casque.inCall ? "waveform.and.mic" : "airpodsmax"),
+                      title: "Micro du Mac hors appel", hasSwitch: true,
+                      state: { .init(on: casque.enabled, subtitle: casque.subtitle) },
+                      action: casque.toggle))
+
+        menu.addItem(.separator())
+        add(SectionHeaderView("Réglages"))
+        mirror.settingsItems().forEach(menu.addItem)
+        let monitor = NSMenuItem(title: "Moniteur d'activité", action: #selector(VitalsTool.openActivityMonitor), keyEquivalent: "")
+        monitor.target = vitals
+        monitor.image = NSImage(systemSymbolName: "chart.bar.xaxis", accessibilityDescription: nil)
+        menu.addItem(monitor)
 
         menu.addItem(.separator())
         let login = item("Ouvrir à la connexion", #selector(toggleLoginItem))
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
-        login.image = NSImage(systemSymbolName: "power", accessibilityDescription: nil)
         menu.addItem(login)
         menu.addItem(item("Quitter Tray", #selector(quitClicked)))
     }
 
-    private func section(_ title: String, _ items: [NSMenuItem]) {
-        if menu.numberOfItems > 0 { menu.addItem(.separator()) }
-        menu.addItem(.sectionHeader(title: title))
-        items.forEach(menu.addItem)
+    private func add(_ view: NSView) {
+        let entry = NSMenuItem()
+        entry.view = view
+        menu.addItem(entry)
+    }
+
+    private func symbol(_ name: String) -> NSImage {
+        let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 13, weight: .medium))
+        return image ?? NSImage()
     }
 
     private func item(_ title: String, _ action: Selector) -> NSMenuItem {
