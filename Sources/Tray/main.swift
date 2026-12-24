@@ -20,7 +20,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         menu.delegate = self
         statusItem.menu = menu
-        statusItem.button?.toolTip = "Tray"
         mirror.anchor = statusItem.button
         for tool in [vitals.start, backpack.start, casque.start] { tool() }
         vitals.onChange = { [weak self] in self?.refreshIcon() }
