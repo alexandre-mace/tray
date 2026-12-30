@@ -35,8 +35,16 @@ cat > "$CONTENTS/Info.plist" <<'PLIST'
 </dict></plist>
 PLIST
 
-# Exigence fixée sur l'identifiant : les accès caméra et Accessibilité survivent aux recompilations.
-codesign --force --sign - --identifier local.tray -r='designated => identifier "local.tray"' "$APP"
+# Avec le certificat « Tray local » (Tools/make-certificate.sh), les autorisations suivent ce certificat :
+# elles survivent aux recompilations, et un programme qui prend le même identifiant ne les reprend pas. Sans lui, la
+# signature ad hoc ne fixe que l'identifiant.
+CERT="$(security find-certificate -c "Tray local" -Z 2>/dev/null | awk '/SHA-1/ {print $NF}')"
+if [[ -n "$CERT" ]]; then
+  codesign --force --sign "$CERT" --identifier local.tray \
+    -r="designated => identifier \"local.tray\" and certificate leaf = H\"$CERT\"" "$APP"
+else
+  codesign --force --sign - --identifier local.tray -r='designated => identifier "local.tray"' "$APP"
+fi
 echo "$APP prête"
 
 if [[ "$1" == "--install" ]]; then
