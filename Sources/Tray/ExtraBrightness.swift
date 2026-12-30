@@ -6,7 +6,7 @@
 // Le piège : une seconde environ après le dernier dessin, macOS envoie le voile seul à l'écran, sans
 // le mélanger, et tout devient blanc. Une capture d'écran ne le montre pas, seul l'œil le voit. D'où
 // un dessin en continu, sur sa propre file, un voile retiré dès que ce dessin prend du retard, et une
-// question à la première utilisation. Le voile disparaît avec Tray, même sur un plantage.
+// question à la première utilisation sur chaque version de macOS. Le voile disparaît avec Tray, même sur un plantage.
 import AppKit
 import Metal
 import QuartzCore
@@ -21,9 +21,9 @@ final class ExtraBrightness {
     private var factor = 1.0
     private var shownAt = Date.distantPast
     private var notBefore = Date.distantPast
+    private var retryDelay = 2.0
     private var asleep = false
     private var timer: Timer?
-    private var activity: NSObjectProtocol?
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
     private var question: ImageQuestion?
 
@@ -45,17 +45,15 @@ final class ExtraBrightness {
     }
 
     private func start() {
-        // Sans quoi macOS ralentit une app en arrière-plan, et le dessin avec.
-        activity = ProcessInfo.processInfo.beginActivity(
-            options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical], reason: "Luminosité")
         let app = NotificationCenter.default, workspace = NSWorkspace.shared.notificationCenter
         observe(app, NSApplication.didChangeScreenParametersNotification) { $0.update() }
         observe(app, ProcessInfo.thermalStateDidChangeNotification) { $0.update() }
         for name in [NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
             observe(workspace, name) { $0.asleep = true; $0.update() }
         }
+        // Un voile d'avant la veille ne rouvre pas toujours la marge : le réveil en crée un neuf.
         for name in [NSWorkspace.screensDidWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
-            observe(workspace, name) { $0.asleep = false; $0.update() }
+            observe(workspace, name) { $0.hide(.paused); $0.asleep = false; $0.update() }
         }
         let timer = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in self?.update() }
         RunLoop.main.add(timer, forMode: .common)
@@ -67,9 +65,9 @@ final class ExtraBrightness {
         timer = nil
         observers.forEach { $0.removeObserver($1) }
         observers = []
-        activity.map(ProcessInfo.processInfo.endActivity)
-        activity = nil
         asleep = false
+        notBefore = .distantPast
+        retryDelay = 2
     }
 
     private func observe(_ center: NotificationCenter, _ name: Notification.Name, _ action: @escaping (ExtraBrightness) -> Void) {
@@ -103,7 +101,10 @@ final class ExtraBrightness {
                                settled: veil != nil && -shownAt.timeIntervalSinceNow > 3)
         guard let screen, let headroom, next == .on || next == .noRoom else { return hide(next) }
         if let veil, veil.late {
-            notBefore = Date(timeIntervalSinceNow: 2)
+            // En panne avant même d'être confirmé : on n'insiste pas.
+            if question != nil { return toggle() }
+            notBefore = Date(timeIntervalSinceNow: retryDelay)
+            retryDelay = min(retryDelay * 2, 60)
             return hide(.paused)
         }
         guard notBefore.timeIntervalSinceNow <= 0 else { return }
@@ -112,12 +113,13 @@ final class ExtraBrightness {
             veil = new
             shownAt = Date()
             factor = 1
-            askOnce()
         }
+        if -shownAt.timeIntervalSinceNow > 10 { retryDelay = 2 }
         // Vers le haut par paliers, vers le bas tout de suite : au-delà de la marge, les blancs se
         // confondent.
         factor = min(Self.factor(headroom: headroom), factor + 0.1)
         veil?.show(frame: screen.frame, factor: factor)
+        if veil?.seen == true { askOnce(on: screen) }
         status = next
     }
 
@@ -131,18 +133,21 @@ final class ExtraBrightness {
 
     /// Une version de macOS peut casser le mélange sans que Tray puisse le voir : la première fois sur
     /// chacune, l'image est à confirmer, sinon la luminosité revient à la normale.
-    private func askOnce() {
+    private func askOnce(on screen: NSScreen) {
         let version = ProcessInfo.processInfo.operatingSystemVersionString
-        guard UserDefaults.standard.string(forKey: "brightnessConfirmedOn") != version else { return }
-        question = ImageQuestion { [weak self] good in
+        guard question == nil, UserDefaults.standard.string(forKey: "brightnessConfirmedOn") != version else { return }
+        question = ImageQuestion(on: screen) { [weak self] good in
             self?.question = nil
             if good { UserDefaults.standard.set(version, forKey: "brightnessConfirmedOn") } else { self?.toggle() }
         }
     }
 
     /// Le voile cacherait la demande de Touch ID ou de mot de passe, et la feuille d'achat de l'App Store.
+    /// L'agent de Touch ID tourne en permanence et passe devant quand il demande ; celui des mots de
+    /// passe n'existe que le temps de sa demande.
     private static var authorizing: Bool {
-        NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.AppStore"
+        ["com.apple.AppStore", "com.apple.LocalAuthentication.UIAgent"]
+            .contains(NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
             || !NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.SecurityAgent").isEmpty
     }
 
@@ -157,7 +162,7 @@ final class ExtraBrightness {
 
 /// La fenêtre transparente qui multiplie ce qu'elle recouvre. Elle laisse passer les clics.
 final class Veil {
-    let window: NSWindow
+    private let window: NSWindow
     private let painter: Painter
 
     init?(frame: NSRect) {
@@ -169,6 +174,7 @@ final class Veil {
         window.backgroundColor = .clear
         window.hasShadow = false
         window.ignoresMouseEvents = true
+        // Le niveau que macOS réserve à ce qui couvre tout : le voile suit ainsi les changements de bureau.
         window.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()))
         window.sharingType = .none
         window.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
@@ -182,13 +188,19 @@ final class Veil {
         painter.start()
     }
 
-    /// Le dessin a plus d'une demi-seconde de retard : le blanc est proche.
+    /// Rien n'est arrivé à l'écran depuis plus d'une demi-seconde : le blanc est proche.
     var late: Bool { painter.silence > 0.6 }
+
+    /// Au moins une image est arrivée à l'écran.
+    var seen: Bool { painter.presented }
 
     func show(frame: NSRect, factor: Double) {
         if window.frame != frame { window.setFrame(frame, display: true) }
         painter.factor = factor
-        if painter.painted, window.alphaValue == 0 { window.alphaValue = 1 }
+        if painter.drawn, window.alphaValue == 0 {
+            window.alphaValue = 1
+            painter.resetSilence()
+        }
     }
 
     func close() {
@@ -211,7 +223,9 @@ private final class Painter {
     private var timer: DispatchSourceTimer?
     private var target = 1.0
     private var last = CACurrentMediaTime()
-    private var first = false
+    private var hasDrawn = false
+    private var hasPresented = false
+    private var activity: NSObjectProtocol?
 
     init?() {
         guard let device = MTLCreateSystemDefaultDevice(), let commands = device.makeCommandQueue() else { return nil }
@@ -230,11 +244,17 @@ private final class Painter {
         get { lock.withLock { target } }
         set { lock.withLock { target = newValue } }
     }
-    var painted: Bool { lock.withLock { first } }
-    /// Secondes depuis le dernier dessin arrivé à l'écran.
+    var drawn: Bool { lock.withLock { hasDrawn } }
+    var presented: Bool { lock.withLock { hasPresented } }
+    /// Secondes depuis la dernière image arrivée à l'écran.
     var silence: Double { lock.withLock { CACurrentMediaTime() - last } }
+    /// Une fenêtre invisible ne reçoit aucune image : le compte part de son apparition.
+    func resetSilence() { lock.withLock { last = CACurrentMediaTime() } }
 
     func start() {
+        // Sans quoi macOS ralentit une app en arrière-plan, et le dessin avec.
+        activity = ProcessInfo.processInfo.beginActivity(
+            options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical], reason: "Luminosité")
         let timer = DispatchSource.makeTimerSource(queue: queue)
         timer.schedule(deadline: .now(), repeating: 0.2, leeway: .milliseconds(10))
         timer.setEventHandler { [weak self] in self?.paint() }
@@ -245,6 +265,8 @@ private final class Painter {
     func stop() {
         timer?.cancel()
         timer = nil
+        activity.map(ProcessInfo.processInfo.endActivity)
+        activity = nil
     }
 
     private func paint() {
@@ -258,9 +280,14 @@ private final class Painter {
         pass.colorAttachments[0].storeAction = .store
         pass.colorAttachments[0].clearColor = MTLClearColor(red: value, green: value, blue: value, alpha: 1)
         buffer.makeRenderCommandEncoder(descriptor: pass)?.endEncoding()
-        drawable.addPresentedHandler { [weak self] _ in
+        drawable.addPresentedHandler { [weak self] drawable in
+            // Zéro pour une image que macOS a jetée sans l'afficher.
+            guard let self, drawable.presentedTime > 0 else { return }
+            lock.withLock { self.last = CACurrentMediaTime(); self.hasPresented = true }
+        }
+        buffer.addCompletedHandler { [weak self] _ in
             guard let self else { return }
-            lock.withLock { self.last = CACurrentMediaTime(); self.first = true }
+            lock.withLock { self.hasDrawn = true }
         }
         buffer.present(drawable)
         buffer.commit()
@@ -276,7 +303,7 @@ final class ImageQuestion {
     private var timer: Timer?
     private let answer: (Bool) -> Void
 
-    init(answer: @escaping (Bool) -> Void) {
+    init(on screen: NSScreen, answer: @escaping (Bool) -> Void) {
         self.answer = answer
         window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 380, height: 140),
                          styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -295,7 +322,7 @@ final class ImageQuestion {
         stack.spacing = 12
         stack.edgeInsets = NSEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
         window.contentView = stack
-        window.center()
+        window.setFrameOrigin(NSPoint(x: screen.frame.midX - window.frame.width / 2, y: screen.frame.midY))
         window.orderFrontRegardless()
         tick()
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }

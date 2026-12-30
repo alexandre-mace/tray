@@ -34,12 +34,37 @@ final class ExtraBrightnessTests: XCTestCase {
         XCTAssertEqual(Tool.status(headroom: 1.2, heat: .nominal, blocked: false, settled: true), .noRoom)
     }
 
-    /// Un dessin en panne doit se voir avant que macOS ne montre le voile seul, une seconde après.
-    func testNoticesAStalledPainter() throws {
+    private func veil() throws -> Veil {
         guard let veil = Veil(frame: NSRect(x: 0, y: 0, width: 2, height: 2)) else { throw XCTSkip("Pas de Metal") }
+        return veil
+    }
+
+    private func run(_ veil: Veil, showing: Bool, for seconds: Double) {
+        let end = Date(timeIntervalSinceNow: seconds)
+        while Date() < end {
+            if showing { veil.show(frame: NSRect(x: 0, y: 0, width: 2, height: 2), factor: 1) }
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
+        }
+    }
+
+    /// Une panne doit se voir avant que macOS ne montre le voile seul, une seconde après.
+    func testNoticesAStalledPainter() throws {
+        let veil = try veil()
         defer { veil.close() }
+        run(veil, showing: true, for: 1.5)
+        XCTAssertTrue(veil.seen)
+        XCTAssertFalse(veil.late)
         veil.freeze()
-        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.8))
+        run(veil, showing: true, for: 0.8)
+        XCTAssertTrue(veil.late)
+    }
+
+    /// macOS jette les images d'une fenêtre invisible : elles ne comptent pas comme affichées.
+    func testIgnoresDroppedFrames() throws {
+        let veil = try veil()
+        defer { veil.close() }
+        run(veil, showing: false, for: 0.9)
+        XCTAssertFalse(veil.seen)
         XCTAssertTrue(veil.late)
     }
 }
