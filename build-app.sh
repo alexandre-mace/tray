@@ -31,6 +31,7 @@ cat > "$CONTENTS/Info.plist" <<'PLIST'
 <key>LSUIElement</key><true/>
 <key>NSCameraUsageDescription</key><string>Mirror affiche l'image de la caméra, et Posture regarde ta position quelques secondes par minute quand la surveillance est active. Aucune image n'est gardée.</string>
 <key>NSMotionUsageDescription</key><string>Posture lit l'inclinaison de ta tête avec les AirPods, si tu choisis ce mode. Rien n'est gardé.</string>
+<key>NSAppleEventsUsageDescription</key><string>Palette demande au Finder de mettre à la corbeille les fichiers protégés d'une app désinstallée.</string>
 <key>LSMinimumSystemVersion</key><string>14.4</string>
 </dict></plist>
 PLIST
