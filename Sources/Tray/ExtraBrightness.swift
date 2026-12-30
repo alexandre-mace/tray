@@ -17,6 +17,7 @@ final class ExtraBrightness {
     private var shownAt = Date.distantPast
     private var timer: Timer?
     private var observers: [NSObjectProtocol] = []
+    private var wakeObserver: NSObjectProtocol?
 
     var subtitle: String {
         switch status {
@@ -36,6 +37,14 @@ final class ExtraBrightness {
                          ProcessInfo.thermalStateDidChangeNotification].map {
                 center.addObserver(forName: $0, object: nil, queue: .main) { [weak self] _ in self?.update() }
             }
+            // Un voile dessiné avant la veille ne rouvre pas forcément la marge au réveil : un neuf, si.
+            wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in
+                    guard let self else { return }
+                    veil?.close()
+                    veil = nil
+                    update()
+                }
             // Pour la montée progressive, et pour suivre la marge quand le curseur bouge.
             let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.update() }
             timer.tolerance = 0.1
@@ -46,6 +55,8 @@ final class ExtraBrightness {
             timer = nil
             observers.forEach(NotificationCenter.default.removeObserver)
             observers = []
+            wakeObserver.map(NSWorkspace.shared.notificationCenter.removeObserver)
+            wakeObserver = nil
         }
         update()
     }

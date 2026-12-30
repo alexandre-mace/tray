@@ -8,10 +8,10 @@ petites pour un dépôt :
 - « Rester éveillé » (`Sources/Tray/KeepAwake.swift`), l'équivalent de `caffeinate -di`, sans effet
   capot fermé, contrairement au mode sac à dos ;
 - « Plus de luminosité » (`Sources/Tray/ExtraBrightness.swift`), qui pousse l'écran du MacBook
-  dans sa réserve HDR par un voile qui multiplie l'image, sans dépasser les 1000 nits qu'Apple
-  garantit en continu. Le Studio Display n'a pas cette réserve. Les tables de couleurs, la voie
-  habituelle, sont sans effet sur les M5 Pro et Max
-  (https://developer.apple.com/forums/thread/819331).
+  dans sa réserve HDR par un voile qui multiplie l'image, sans que le blanc dépasse les 1000
+  nits qu'Apple garantit en continu (une vidéo HDR est poussée aussi, dans la limite de macOS).
+  Le Studio Display n'a pas cette réserve. Les tables de couleurs, la voie habituelle, sont sans
+  effet sur les M5 Pro et Max (https://developer.apple.com/forums/thread/819331).
 
 - **Les dépendances** : `Package.swift` prend le dossier voisin quand il existe, sinon le dépôt
   GitHub (branche `main`). Un changement dans un outil arrive dans Tray en reconstruisant Tray.
