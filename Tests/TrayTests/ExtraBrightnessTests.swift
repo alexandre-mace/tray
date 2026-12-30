@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 @testable import Tray
 
@@ -25,10 +26,20 @@ final class ExtraBrightnessTests: XCTestCase {
 
     func testStatus() {
         typealias Tool = ExtraBrightness
-        XCTAssertEqual(Tool.status(headroom: nil, heat: .nominal, settled: true), .noScreen)
-        XCTAssertEqual(Tool.status(headroom: 4, heat: .fair, settled: true), .on)
-        XCTAssertEqual(Tool.status(headroom: 4, heat: .serious, settled: true), .hot)
-        XCTAssertEqual(Tool.status(headroom: 1.2, heat: .nominal, settled: false), .on)
-        XCTAssertEqual(Tool.status(headroom: 1.2, heat: .nominal, settled: true), .noRoom)
+        XCTAssertEqual(Tool.status(headroom: nil, heat: .nominal, blocked: false, settled: true), .noScreen)
+        XCTAssertEqual(Tool.status(headroom: 4, heat: .fair, blocked: false, settled: true), .on)
+        XCTAssertEqual(Tool.status(headroom: 4, heat: .serious, blocked: false, settled: true), .hot)
+        XCTAssertEqual(Tool.status(headroom: 4, heat: .nominal, blocked: true, settled: true), .paused)
+        XCTAssertEqual(Tool.status(headroom: 1.2, heat: .nominal, blocked: false, settled: false), .on)
+        XCTAssertEqual(Tool.status(headroom: 1.2, heat: .nominal, blocked: false, settled: true), .noRoom)
+    }
+
+    /// Un dessin en panne doit se voir avant que macOS ne montre le voile seul, une seconde après.
+    func testNoticesAStalledPainter() throws {
+        guard let veil = Veil(frame: NSRect(x: 0, y: 0, width: 2, height: 2)) else { throw XCTSkip("Pas de Metal") }
+        defer { veil.close() }
+        veil.freeze()
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.8))
+        XCTAssertTrue(veil.late)
     }
 }
