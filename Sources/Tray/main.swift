@@ -25,6 +25,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self
         statusItem.menu = menu
         mirror.anchor = statusItem.button
+        // Un seul réglage de caméra pour les deux outils. À brancher avant `posture.start`.
+        posture.hostCameraID = { [mirror] in mirror.cameraID }
+        mirror.onCameraChange = { [posture] in posture.cameraChanged() }
         for tool in [vitals.start, backpack.start, casque.start, posture.start] { tool() }
         vitals.onChange = { [weak self] in self?.refreshIcon() }
         backpack.onChange = { [weak self] in self?.refreshIcon() }

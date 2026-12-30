@@ -22,7 +22,8 @@ autonome ; Tray ne fait que les assembler (`Sources/Tray/main.swift`). Seule exc
   veille est empêchée, le sac plein en mode sac à dos et la personne assise quand la posture est à corriger. Toutes sont des images modèles, pour que macOS les teinte ensemble.
 - **Les réglages** de chaque outil restent dans le domaine de son app autonome
   (`UserDefaults(suiteName: "local.mirror")`…) : ils sont les mêmes dans les deux apps.
-- **La caméra** de Mirror et de Posture est demandée au nom de Tray. La signature fixe son exigence sur
+- **La caméra** se règle une fois, dans l'entrée « Caméra » de Mirror, et Posture la suit
+  (`hostCameraID`), sauf l'iPhone. L'accès est demandé au nom de Tray. La signature fixe son exigence sur
   `local.tray`, pour que l'accès survive aux recompilations.
 - **Construire** : `./build-app.sh` (dans `build/`) ou `./build-app.sh --install`
   (copie dans `/Applications` et relance).
