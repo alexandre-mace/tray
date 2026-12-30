@@ -1,8 +1,8 @@
 // Tray : les outils de la barre des menus (Vitals, Backpack, Mirror, Casque, Posture, Palette) sous une seule
 // icône. Chaque outil vit dans son dépôt et y garde son app autonome ; Tray les assemble.
 // L'icône reste celle de Vitals, un affichage permanent, avec à côté la tasse quand la veille est
-// empêchée, le sac à dos quand le mode sac à dos est actif et une personne assise quand la posture
-// est à corriger.
+// empêchée, le soleil quand la luminosité est poussée, le sac à dos quand le mode sac à dos est
+// actif et une personne assise quand la posture est à corriger.
 import AppKit
 import BackpackKit
 import CasqueKit
@@ -22,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let posture = PostureTool()
     private let palette = PaletteTool()
     private let keepAwake = KeepAwake()
+    private let extraBrightness = ExtraBrightness()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         menu.delegate = self
@@ -35,6 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         backpack.onChange = { [weak self] in self?.refreshIcon() }
         posture.onChange = { [weak self] in self?.refreshIcon() }
         keepAwake.onChange = { [weak self] in self?.refreshIcon() }
+        extraBrightness.onChange = { [weak self] in self?.refreshIcon() }
         refreshIcon()
     }
 
@@ -62,9 +64,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
 
         let backpack = backpack, mirror = mirror, casque = casque, posture = posture, palette = palette, keepAwake = keepAwake
+        let extraBrightness = extraBrightness
         add(ModuleRow(icon: symbol("cup.and.saucer.fill"), title: "Rester éveillé", hasSwitch: true,
                       state: { .init(on: keepAwake.active, subtitle: keepAwake.subtitle) },
                       action: keepAwake.toggle))
+        add(ModuleRow(icon: symbol("sun.max.fill"), title: "Plus de luminosité", hasSwitch: true,
+                      state: { .init(on: extraBrightness.enabled, subtitle: extraBrightness.subtitle) },
+                      action: extraBrightness.toggle))
         add(ModuleRow(icon: symbol("backpack"), title: "Mode sac à dos", hasSwitch: true,
                       state: { .init(on: backpack.active, subtitle: backpack.subtitle) },
                       action: backpack.toggle))
@@ -131,12 +137,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    /// Les trois lignes de Vitals, puis à leur droite la tasse, le sac plein et la personne assise selon
+    /// Les trois lignes de Vitals, puis à leur droite la tasse, le soleil, le sac plein et la personne assise selon
     /// ce qui est actif. Toutes sont des images modèles, pour que macOS les teinte ensemble selon la barre.
     private func refreshIcon() {
         let stats = vitals.image
         var badges: [(image: NSImage, label: String)] = []
         if keepAwake.active { badges.append((symbol("cup.and.saucer.fill"), "veille empêchée")) }
+        if extraBrightness.status == .on { badges.append((symbol("sun.max.fill"), "luminosité poussée")) }
         if backpack.active { badges.append((MenuBarIcon.indicator(), "mode sac à dos")) }
         if posture.slouching { badges.append((symbol("figure.seated.side.right"), "posture à corriger")) }
         guard !badges.isEmpty else {

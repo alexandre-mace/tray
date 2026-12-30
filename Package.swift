@@ -26,5 +26,6 @@ let package = Package(
             .product(name: "PostureKit", package: "posture"),
             .product(name: "PaletteKit", package: "palette"),
         ]),
+        .testTarget(name: "TrayTests", dependencies: ["Tray"]),
     ]
 )

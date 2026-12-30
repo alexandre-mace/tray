@@ -2,9 +2,16 @@
 
 App de barre des menus qui regroupe les outils sous une seule icône : Vitals, Backpack, Mirror,
 Casque, Posture et Palette. Chaque outil vit dans son dépôt (`~/dev/alex/<outil>`), où il garde son app
-autonome ; Tray ne fait que les assembler (`Sources/Tray/main.swift`). Seule exception,
-« Rester éveillé » (`Sources/Tray/KeepAwake.swift`), trop petit pour un dépôt : l'équivalent de
-`caffeinate -di`, sans effet capot fermé, contrairement au mode sac à dos.
+autonome ; Tray ne fait que les assembler (`Sources/Tray/main.swift`). Deux exceptions, trop
+petites pour un dépôt :
+
+- « Rester éveillé » (`Sources/Tray/KeepAwake.swift`), l'équivalent de `caffeinate -di`, sans effet
+  capot fermé, contrairement au mode sac à dos ;
+- « Plus de luminosité » (`Sources/Tray/ExtraBrightness.swift`), qui pousse l'écran du MacBook
+  dans sa réserve HDR par un voile qui multiplie l'image, sans dépasser les 1000 nits qu'Apple
+  garantit en continu. Le Studio Display n'a pas cette réserve. Les tables de couleurs, la voie
+  habituelle, sont sans effet sur les M5 Pro et Max
+  (https://developer.apple.com/forums/thread/819331).
 
 - **Les dépendances** : `Package.swift` prend le dossier voisin quand il existe, sinon le dépôt
   GitHub (branche `main`). Un changement dans un outil arrive dans Tray en reconstruisant Tray.
@@ -19,7 +26,9 @@ autonome ; Tray ne fait que les assembler (`Sources/Tray/main.swift`). Seule exc
   interrupteur, puis les réglages. Relancer Tray (`open -a Tray`) ouvre le menu : c'est aussi
   le moyen de le capturer.
 - **L'icône** est celle de Vitals (CPU, RAM, température), avec à sa droite la tasse quand la
-  veille est empêchée, le sac plein en mode sac à dos et la personne assise quand la posture est à corriger. Toutes sont des images modèles, pour que macOS les teinte ensemble.
+  veille est empêchée, le soleil quand la luminosité est poussée, le sac plein en mode sac à dos
+  et la personne assise quand la posture est à corriger. Toutes sont des images modèles, pour
+  que macOS les teinte ensemble.
 - **Les réglages** de chaque outil restent dans le domaine de son app autonome
   (`UserDefaults(suiteName: "local.mirror")`…) : ils sont les mêmes dans les deux apps.
 - **Palette** s'ouvre par ses raccourcis (⌘ Espace, ⌃⌥V, ⌃⌥E, ⌃⌥L, ⌃⌥T, ⌃⌥C), jamais par le menu, qui n'a que
@@ -31,5 +40,6 @@ autonome ; Tray ne fait que les assembler (`Sources/Tray/main.swift`). Seule exc
   recompilations, mais sont à redonner si le certificat est recréé ou absent (signature ad hoc). À la
   demande de `codesign`, répondre « Autoriser » : « Toujours autoriser » laisserait un autre programme
   signer avec la clé.
+- **Vérifier** : `swift test`.
 - **Construire** : `./build-app.sh` (dans `build/`) ou `./build-app.sh --install`
   (copie dans `/Applications` et relance).
