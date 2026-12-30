@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Assemble Tray.app à partir des modules des six outils, signée en local (ad hoc).
+# Assemble Tray.app à partir des modules des six outils, signée en local (certificat « Tray local », sinon ad hoc).
 # --install la copie dans /Applications et la relance.
 set -e
 cd -- "${0:A:h}"

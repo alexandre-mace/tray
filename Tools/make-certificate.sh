@@ -11,7 +11,7 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 export P12_PASSWORD="$(/usr/bin/openssl rand -hex 24)"
 /usr/bin/openssl req -x509 -newkey rsa:3072 -nodes -sha256 -days 3650 -config /dev/stdin \
-  -keyout "$WORK/key.pem" -out "$WORK/cert.pem" 2>/dev/null <<'CONF'
+  -keyout "$WORK/key.pem" -out "$WORK/cert.pem" 2>"$WORK/log" <<'CONF' || { cat "$WORK/log" >&2; exit 1 }
 [req]
 distinguished_name = name
 x509_extensions = usage

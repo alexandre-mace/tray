@@ -25,7 +25,11 @@ autonome ; Tray ne fait que les assembler (`Sources/Tray/main.swift`). Seule exc
 - **Palette** s'ouvre par ses raccourcis (⌘ Espace, ⌃⌥V, ⌃⌥E, ⌃⌥L), jamais par le menu, qui n'a que
   l'interrupteur de l'historique et ses réglages. `build-app.sh` copie ses ressources.
 - **La caméra** se règle une fois, dans l'entrée « Caméra » de Mirror, et Posture la suit
-  (`hostCameraID`), sauf l'iPhone. L'accès est demandé au nom de Tray, comme celui aux capteurs des AirPods. La signature fixe son exigence sur
-  `local.tray`, pour que l'accès survive aux recompilations.
+  (`hostCameraID`), sauf l'iPhone. L'accès est demandé au nom de Tray, comme celui aux capteurs des AirPods.
+- **La signature** : `Tools/make-certificate.sh`, à lancer une fois par Mac, crée le certificat « Tray local ».
+  macOS attache les autorisations à l'identifiant et à ce certificat : elles survivent aux
+  recompilations, mais sont à redonner si le certificat est recréé ou absent (signature ad hoc). À la
+  demande de `codesign`, répondre « Autoriser » : « Toujours autoriser » laisserait un autre programme
+  signer avec la clé.
 - **Construire** : `./build-app.sh` (dans `build/`) ou `./build-app.sh --install`
   (copie dans `/Applications` et relance).
