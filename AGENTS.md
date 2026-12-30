@@ -1,7 +1,7 @@
 # Tray
 
 App de barre des menus qui regroupe les outils sous une seule icône : Vitals, Backpack, Mirror,
-Casque et Posture. Chaque outil vit dans son dépôt (`~/dev/alex/<outil>`), où il garde son app
+Casque, Posture et Palette. Chaque outil vit dans son dépôt (`~/dev/alex/<outil>`), où il garde son app
 autonome ; Tray ne fait que les assembler (`Sources/Tray/main.swift`). Seule exception,
 « Rester éveillé » (`Sources/Tray/KeepAwake.swift`), trop petit pour un dépôt : l'équivalent de
 `caffeinate -di`, sans effet capot fermé, contrairement au mode sac à dos.
@@ -12,7 +12,7 @@ autonome ; Tray ne fait que les assembler (`Sources/Tray/main.swift`). Seule exc
   `start()`, `onChange` et `menuItems()` (le menu de l'app autonome), sans élément de barre des
   menus. Pour Tray, elle expose aussi son état (`active` ou `enabled`, `subtitle`) et son action
   (`toggle()`, `openAfterMenu()`). Backpack a aussi `stop()`, à appeler en quittant pour
-  rétablir la veille. Pas de protocole commun : il faudrait un septième dépôt que les cinq
+  rétablir la veille. Pas de protocole commun : il faudrait un huitième dépôt que les six
   importent.
 - **Le menu** suit les menus Son et Bluetooth de macOS (`Sources/Tray/Rows.swift`) : un titre en
   gras, une rangée par outil avec sa pastille ronde (bleue quand l'outil est actif) et son
@@ -22,6 +22,8 @@ autonome ; Tray ne fait que les assembler (`Sources/Tray/main.swift`). Seule exc
   veille est empêchée, le sac plein en mode sac à dos et la personne assise quand la posture est à corriger. Toutes sont des images modèles, pour que macOS les teinte ensemble.
 - **Les réglages** de chaque outil restent dans le domaine de son app autonome
   (`UserDefaults(suiteName: "local.mirror")`…) : ils sont les mêmes dans les deux apps.
+- **Palette** s'ouvre par ses raccourcis (⌘ Espace, ⌃⌥V, ⌃⌥E, ⌃⌥L), jamais par le menu, qui n'a que
+  l'interrupteur de l'historique et ses réglages. `build-app.sh` copie ses ressources.
 - **La caméra** se règle une fois, dans l'entrée « Caméra » de Mirror, et Posture la suit
   (`hostCameraID`), sauf l'iPhone. L'accès est demandé au nom de Tray, comme celui aux capteurs des AirPods. La signature fixe son exigence sur
   `local.tray`, pour que l'accès survive aux recompilations.

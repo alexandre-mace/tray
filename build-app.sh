@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Assemble Tray.app à partir des modules des cinq outils, signée en local (ad hoc).
+# Assemble Tray.app à partir des modules des six outils, signée en local (ad hoc).
 # --install la copie dans /Applications et la relance.
 set -e
 cd -- "${0:A:h}"
@@ -10,6 +10,8 @@ rm -rf "$APP"
 mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Resources"
 swift build -c release --product Tray
 cp .build/release/Tray "$CONTENTS/MacOS/Tray"
+# Les icônes et les emojis de Palette.
+cp -R .build/release/palette_PaletteKit.bundle "$CONTENTS/Resources/"
 rm -rf build/AppIcon.iconset
 swift Tools/make-icon.swift build/AppIcon.iconset
 iconutil -c icns -o "$CONTENTS/Resources/AppIcon.icns" build/AppIcon.iconset
@@ -33,7 +35,7 @@ cat > "$CONTENTS/Info.plist" <<'PLIST'
 </dict></plist>
 PLIST
 
-# Exigence fixée sur l'identifiant : l'accès caméra survit aux recompilations.
+# Exigence fixée sur l'identifiant : les accès caméra et Accessibilité survivent aux recompilations.
 codesign --force --sign - --identifier local.tray -r='designated => identifier "local.tray"' "$APP"
 echo "$APP prête"
 

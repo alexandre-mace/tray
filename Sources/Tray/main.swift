@@ -1,4 +1,4 @@
-// Tray : les outils de la barre des menus (Vitals, Backpack, Mirror, Casque, Posture) sous une seule
+// Tray : les outils de la barre des menus (Vitals, Backpack, Mirror, Casque, Posture, Palette) sous une seule
 // icône. Chaque outil vit dans son dépôt et y garde son app autonome ; Tray les assemble.
 // L'icône reste celle de Vitals, un affichage permanent, avec à côté la tasse quand la veille est
 // empêchée, le sac à dos quand le mode sac à dos est actif et une personne assise quand la posture
@@ -7,6 +7,7 @@ import AppKit
 import BackpackKit
 import CasqueKit
 import MirrorKit
+import PaletteKit
 import PostureKit
 import ServiceManagement
 import VitalsKit
@@ -19,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let mirror = MirrorTool()
     private let casque = CasqueTool()
     private let posture = PostureTool()
+    private let palette = PaletteTool()
     private let keepAwake = KeepAwake()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -28,7 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Un seul réglage de caméra pour les deux outils. À brancher avant `posture.start`.
         posture.hostCameraID = { [mirror] in mirror.cameraID }
         mirror.onCameraChange = { [posture] in posture.cameraChanged() }
-        for tool in [vitals.start, backpack.start, casque.start, posture.start] { tool() }
+        for tool in [vitals.start, backpack.start, casque.start, posture.start, palette.start] { tool() }
         vitals.onChange = { [weak self] in self?.refreshIcon() }
         backpack.onChange = { [weak self] in self?.refreshIcon() }
         posture.onChange = { [weak self] in self?.refreshIcon() }
@@ -40,7 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         backpack.stop()
     }
 
-    /// Relancer Tray (depuis Raycast, le Finder) ouvre son menu.
+    /// Relancer Tray (depuis ⌘ Espace, le Finder) ouvre son menu.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         guard let button = statusItem.button else { return false }
         NSApp.activate(ignoringOtherApps: true)
@@ -59,7 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add(vitals.card(width: rowWidth))
         menu.addItem(.separator())
 
-        let backpack = backpack, mirror = mirror, casque = casque, posture = posture, keepAwake = keepAwake
+        let backpack = backpack, mirror = mirror, casque = casque, posture = posture, palette = palette, keepAwake = keepAwake
         add(ModuleRow(icon: symbol("cup.and.saucer.fill"), title: "Rester éveillé", hasSwitch: true,
                       state: { .init(on: keepAwake.active, subtitle: keepAwake.subtitle) },
                       action: keepAwake.toggle))
@@ -76,11 +78,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add(ModuleRow(icon: symbol("figure.seated.side.right"), title: "Surveiller ma posture", hasSwitch: true,
                       state: { .init(on: posture.enabled, subtitle: posture.subtitle) },
                       action: posture.toggle))
+        add(ModuleRow(icon: symbol("doc.on.clipboard"), title: "Garder le presse-papiers", hasSwitch: true,
+                      state: { .init(on: palette.enabled, subtitle: palette.subtitle) },
+                      action: palette.toggle))
 
         menu.addItem(.separator())
         add(SectionHeaderView("Réglages"))
         mirror.settingsItems().forEach(menu.addItem)
         posture.settingsItems().forEach(menu.addItem)
+        palette.settingsItems().forEach(menu.addItem)
         let monitor = NSMenuItem(title: "Moniteur d'activité", action: #selector(VitalsTool.openActivityMonitor), keyEquivalent: "")
         monitor.target = vitals
         monitor.image = NSImage(systemSymbolName: "chart.bar.xaxis", accessibilityDescription: nil)
