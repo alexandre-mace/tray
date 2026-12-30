@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Assemble Tray.app à partir des modules des quatre outils, signée en local (ad hoc).
+# Assemble Tray.app à partir des modules des cinq outils, signée en local (ad hoc).
 # --install la copie dans /Applications et la relance.
 set -e
 cd -- "${0:A:h}"
@@ -27,12 +27,12 @@ cat > "$CONTENTS/Info.plist" <<'PLIST'
 <key>CFBundleExecutable</key><string>Tray</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>LSUIElement</key><true/>
-<key>NSCameraUsageDescription</key><string>Mirror affiche l'image de la caméra pour te voir avant une réunion. Rien n'est enregistré.</string>
+<key>NSCameraUsageDescription</key><string>Mirror affiche l'image de la caméra, et Posture regarde ta position quelques secondes par minute si tu l'actives. Aucune image n'est gardée.</string>
 <key>LSMinimumSystemVersion</key><string>14.4</string>
 </dict></plist>
 PLIST
 
-# Exigence fixée sur l'identifiant : l'accès caméra de Mirror survit aux recompilations.
+# Exigence fixée sur l'identifiant : l'accès caméra survit aux recompilations.
 codesign --force --sign - --identifier local.tray -r='designated => identifier "local.tray"' "$APP"
 echo "$APP prête"
 

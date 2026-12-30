@@ -1,11 +1,13 @@
-// Tray : les outils de la barre des menus (Vitals, Backpack, Mirror, Casque) sous une seule
+// Tray : les outils de la barre des menus (Vitals, Backpack, Mirror, Casque, Posture) sous une seule
 // icône. Chaque outil vit dans son dépôt et y garde son app autonome ; Tray les assemble.
 // L'icône reste celle de Vitals, un affichage permanent, avec à côté la tasse quand la veille est
-// empêchée et le sac à dos quand le mode sac à dos est actif.
+// empêchée, le sac à dos quand le mode sac à dos est actif et une personne assise quand la posture
+// est à corriger.
 import AppKit
 import BackpackKit
 import CasqueKit
 import MirrorKit
+import PostureKit
 import ServiceManagement
 import VitalsKit
 
@@ -16,15 +18,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let backpack = BackpackTool()
     private let mirror = MirrorTool()
     private let casque = CasqueTool()
+    private let posture = PostureTool()
     private let keepAwake = KeepAwake()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         menu.delegate = self
         statusItem.menu = menu
         mirror.anchor = statusItem.button
-        for tool in [vitals.start, backpack.start, casque.start] { tool() }
+        for tool in [vitals.start, backpack.start, casque.start, posture.start] { tool() }
         vitals.onChange = { [weak self] in self?.refreshIcon() }
         backpack.onChange = { [weak self] in self?.refreshIcon() }
+        posture.onChange = { [weak self] in self?.refreshIcon() }
         keepAwake.onChange = { [weak self] in self?.refreshIcon() }
         refreshIcon()
     }
@@ -52,7 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add(vitals.card(width: rowWidth))
         menu.addItem(.separator())
 
-        let backpack = backpack, mirror = mirror, casque = casque, keepAwake = keepAwake
+        let backpack = backpack, mirror = mirror, casque = casque, posture = posture, keepAwake = keepAwake
         add(ModuleRow(icon: symbol("cup.and.saucer.fill"), title: "Rester éveillé", hasSwitch: true,
                       state: { .init(on: keepAwake.active, subtitle: keepAwake.subtitle) },
                       action: keepAwake.toggle))
@@ -66,10 +70,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                       title: "Micro du Mac hors appel", hasSwitch: true,
                       state: { .init(on: casque.enabled, subtitle: casque.subtitle) },
                       action: casque.toggle))
+        add(ModuleRow(icon: symbol("figure.seated.side.right"), title: "Surveiller ma posture", hasSwitch: true,
+                      state: { .init(on: posture.enabled, subtitle: posture.subtitle) },
+                      action: posture.toggle))
 
         menu.addItem(.separator())
         add(SectionHeaderView("Réglages"))
         mirror.settingsItems().forEach(menu.addItem)
+        posture.settingsItems().forEach(menu.addItem)
         let monitor = NSMenuItem(title: "Moniteur d'activité", action: #selector(VitalsTool.openActivityMonitor), keyEquivalent: "")
         monitor.target = vitals
         monitor.image = NSImage(systemSymbolName: "chart.bar.xaxis", accessibilityDescription: nil)
@@ -114,13 +122,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    /// Les trois lignes de Vitals, puis à leur droite la tasse et le sac plein selon ce qui est
-    /// actif. Toutes sont des images modèles, pour que macOS les teinte ensemble selon la barre.
+    /// Les trois lignes de Vitals, puis à leur droite la tasse, le sac plein et la personne assise selon
+    /// ce qui est actif. Toutes sont des images modèles, pour que macOS les teinte ensemble selon la barre.
     private func refreshIcon() {
         let stats = vitals.image
         var badges: [(image: NSImage, label: String)] = []
         if keepAwake.active { badges.append((symbol("cup.and.saucer.fill"), "veille empêchée")) }
         if backpack.active { badges.append((MenuBarIcon.indicator(), "mode sac à dos")) }
+        if posture.slouching { badges.append((symbol("figure.seated.side.right"), "posture à corriger")) }
         guard !badges.isEmpty else {
             statusItem.button?.image = stats
             return
