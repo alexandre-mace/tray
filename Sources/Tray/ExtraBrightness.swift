@@ -53,7 +53,13 @@ final class ExtraBrightness {
         }
         // Un voile d'avant la veille ne rouvre pas toujours la marge : le réveil en crée un neuf.
         for name in [NSWorkspace.screensDidWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
-            observe(workspace, name) { $0.hide(.paused); $0.asleep = false; $0.update() }
+            observe(workspace, name) {
+                $0.hide(.paused)
+                $0.asleep = false
+                $0.notBefore = .distantPast
+                $0.retryDelay = 2
+                $0.update()
+            }
         }
         let timer = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in self?.update() }
         RunLoop.main.add(timer, forMode: .common)
