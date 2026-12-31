@@ -1,57 +1,65 @@
 #!/bin/zsh
-# Assemble Tray.app à partir des modules des sept outils, signée en local (certificat « Tray local », sinon ad hoc).
-# --install la copie dans /Applications et la relance.
-set -e
+# Builds the app of this repository into build/, signed on this Mac. Everything that depends on
+# the app is in Info.plist (name, identifier, usage descriptions) and Tools/make-icon: this file
+# is the same in every app, copied from dev-standards (macos-menu-bar/template/), and is changed
+# there first.
+#
+#   ./build-app.sh             build/<App>.app
+#   ./build-app.sh --install   then copies it into /Applications and relaunches it
+#
+# SIGNING_CERTIFICATE: the SHA-1 of the certificate to sign with, "-" for an ad hoc signature.
+# By default, the only code signing certificate of the keychain, ad hoc when there is none.
+set -eu
 cd -- "${0:A:h}"
-APP="build/Tray.app"
-CONTENTS="$APP/Contents"
 
-rm -rf "$APP"
-mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Resources"
-swift build -c release --product Tray
-cp .build/release/Tray "$CONTENTS/MacOS/Tray"
-# Les icônes et les emojis de Palette.
-cp -R .build/release/palette_PaletteKit.bundle "$CONTENTS/Resources/"
-rm -rf build/AppIcon.iconset
-swift Tools/make-icon.swift build/AppIcon.iconset
-iconutil -c icns -o "$CONTENTS/Resources/AppIcon.icns" build/AppIcon.iconset
-
-cat > "$CONTENTS/Info.plist" <<'PLIST'
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-<key>CFBundleName</key><string>Tray</string>
-<key>CFBundleDisplayName</key><string>Tray</string>
-<key>CFBundleIdentifier</key><string>local.tray</string>
-<key>CFBundleVersion</key><string>1</string>
-<key>CFBundleShortVersionString</key><string>1.0</string>
-<key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleExecutable</key><string>Tray</string>
-<key>CFBundleIconFile</key><string>AppIcon</string>
-<key>LSUIElement</key><true/>
-<key>NSCameraUsageDescription</key><string>Mirror affiche l'image de la caméra, et Posture regarde ta position quelques secondes par minute quand la surveillance est active. Aucune image n'est gardée.</string>
-<key>NSMotionUsageDescription</key><string>Posture lit l'inclinaison de ta tête avec les AirPods, si tu choisis ce mode. Rien n'est gardé.</string>
-<key>NSAppleEventsUsageDescription</key><string>Palette demande au Finder de mettre à la corbeille les fichiers protégés d'une app désinstallée.</string>
-<key>LSMinimumSystemVersion</key><string>14.4</string>
-</dict></plist>
-PLIST
-
-# Avec le certificat « Tray local » (Tools/make-certificate.sh), les autorisations suivent ce certificat :
-# elles survivent aux recompilations, et un programme qui prend le même identifiant ne les reprend pas. Sans lui, la
-# signature ad hoc ne fixe que l'identifiant.
-CERT="$(security find-certificate -c "Tray local" -Z 2>/dev/null | awk '/SHA-1/ {print $NF}')"
-if [[ -n "$CERT" ]]; then
-  codesign --force --sign "$CERT" --identifier local.tray \
-    -r="designated => identifier \"local.tray\" and certificate leaf = H\"$CERT\"" "$APP"
-else
-  codesign --force --sign - --identifier local.tray -r='designated => identifier "local.tray"' "$APP"
+REFERENCE="../../dev-standards/macos-menu-bar/template/build-app.sh"
+if [[ -f "$REFERENCE" ]] && ! cmp -s "$REFERENCE" build-app.sh; then
+  echo "Attention : build-app.sh diffère du modèle commun ($REFERENCE)" >&2
 fi
-echo "$APP prête"
 
-if [[ "$1" == "--install" ]]; then
-  pkill -x Tray && sleep 1 || true
-  rm -rf /Applications/Tray.app
+NAME="$(plutil -extract CFBundleExecutable raw Info.plist)"
+ID="$(plutil -extract CFBundleIdentifier raw Info.plist)"
+APP="build/$NAME.app"
+
+CERTIFICATE="${SIGNING_CERTIFICATE:-}"
+if [[ -z "$CERTIFICATE" ]]; then
+  FOUND=(${(f)"$(security find-identity -p codesigning | awk '$1 ~ /^[0-9]+\)$/ {print $2}' | sort -u)"})
+  if (( $#FOUND > 1 )) && [[ "${1:-}" == "--install" ]]; then
+    echo "Plusieurs certificats de signature : choisir avec SIGNING_CERTIFICATE=<SHA-1> (security find-identity -p codesigning)" >&2
+    exit 1
+  fi
+  (( $#FOUND == 1 )) && CERTIFICATE="$FOUND[1]" || CERTIFICATE="-"
+fi
+
+rm -rf "$APP" build/AppIcon.iconset
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+# SwiftPM never removes the bundle of a renamed or dropped module, but writes back the current ones.
+rm -rf .build/release/*.bundle(N)
+swift build -c release --product "$NAME"
+cp ".build/release/$NAME" "$APP/Contents/MacOS/"
+cp Info.plist "$APP/Contents/"
+# The resources of the modules, those of the dependencies included.
+for BUNDLE in .build/release/*.bundle(N); do cp -R "$BUNDLE" "$APP/Contents/Resources/"; done
+# One file, or a folder when the icon shares its drawing with the app.
+swiftc -swift-version 5 -o build/make-icon Tools/make-icon.swift(N) Tools/make-icon/*.swift(N)
+build/make-icon build/AppIcon.iconset
+iconutil -c icns -o "$APP/Contents/Resources/AppIcon.icns" build/AppIcon.iconset
+
+# macOS attaches a permission to the designated requirement. On the certificate, it holds from one
+# build to the next; ad hoc, it is tied to this very build.
+if [[ "$CERTIFICATE" == "-" ]]; then
+  codesign --force --sign - --identifier "$ID" "$APP"
+  echo "$APP prête, signée ad hoc : les autorisations macOS seront à redonner à chaque construction"
+else
+  codesign --force --sign "$CERTIFICATE" --identifier "$ID" \
+    -r="designated => identifier \"$ID\" and certificate leaf = H\"$CERTIFICATE\"" "$APP"
+  echo "$APP prête, signée avec le certificat $CERTIFICATE"
+fi
+
+if [[ "${1:-}" == "--install" ]]; then
+  pkill -x "$NAME" && sleep 1 || true
+  rm -rf "/Applications/$NAME.app"
   cp -R "$APP" /Applications/
-  open /Applications/Tray.app
+  open "/Applications/$NAME.app"
   echo "Installée dans /Applications et lancée"
 fi
