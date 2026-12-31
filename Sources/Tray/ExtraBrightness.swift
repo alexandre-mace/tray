@@ -27,13 +27,14 @@ final class ExtraBrightness {
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
     private var question: ImageQuestion?
 
+    /// Court : une tuile est étroite.
     var subtitle: String {
         switch status {
-        case .off: "Écran du MacBook, jusqu'à 2 fois plus"
-        case .on: "Actif, use plus de batterie"
-        case .noScreen: "En attente de l'écran du MacBook"
-        case .hot: "En pause, le Mac chauffe"
-        case .noRoom: "L'écran est déjà à son maximum"
+        case .off: "Jusqu'à 2 fois"
+        case .on: "Use la batterie"
+        case .noScreen: "Attend l'écran"
+        case .hot: "Le Mac chauffe"
+        case .noRoom: "Déjà au maximum"
         case .paused: "En pause"
         }
     }

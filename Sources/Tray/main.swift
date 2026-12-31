@@ -59,64 +59,74 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return false
     }
 
-    /// Le menu suit les menus Son et Bluetooth de macOS : le titre, les mesures, une rangée par
-    /// outil, puis les réglages.
+    /// Les mesures, les tuiles de ce qu'on déclenche sur le moment, les outils qui tournent seuls,
+    /// chacun avec ses réglages, puis ce qui concerne toute l'app.
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        add(TitleView("Vitals"))
-        add(vitals.card(width: rowWidth))
-        menu.addItem(.separator())
+        let gauges = NSMenuItem()
+        gauges.view = vitals.gauges(width: rowWidth)
+        menu.addItem(gauges)
 
         let backpack = backpack, mirror = mirror, casque = casque, posture = posture, palette = palette, frappe = frappe, keepAwake = keepAwake
         let extraBrightness = extraBrightness
-        add(ModuleRow(icon: symbol("cup.and.saucer.fill"), title: "Rester éveillé", hasSwitch: true,
-                      state: { .init(on: keepAwake.active, subtitle: keepAwake.subtitle) },
-                      action: keepAwake.toggle))
-        add(ModuleRow(icon: symbol("sun.max.fill"), title: "Plus de luminosité", hasSwitch: true,
-                      state: { .init(on: extraBrightness.enabled, subtitle: extraBrightness.subtitle) },
-                      action: extraBrightness.toggle))
-        add(ModuleRow(icon: symbol("backpack"), title: "Mode sac à dos", hasSwitch: true,
-                      state: { .init(on: backpack.active, subtitle: backpack.subtitle) },
-                      action: backpack.toggle))
-        add(ModuleRow(icon: MirrorTool.icon(size: 16), title: "Se voir", hasSwitch: false, closesMenu: true,
-                      state: { .init(on: false, subtitle: mirror.cameraName) },
-                      action: mirror.openAfterMenu))
-        add(ModuleRow(icon: symbol(casque.inCall ? "waveform.and.mic" : "airpodsmax"),
-                      title: "Micro du Mac hors appel", hasSwitch: true,
-                      state: { .init(on: casque.enabled, subtitle: casque.subtitle) },
-                      action: casque.toggle))
-        add(ModuleRow(icon: symbol("figure.seated.side.right"), title: "Surveiller ma posture", hasSwitch: true,
-                      state: { .init(on: posture.enabled, subtitle: posture.subtitle) },
-                      action: posture.toggle))
-        add(ModuleRow(icon: symbol("doc.on.clipboard"), title: "Garder le presse-papiers", hasSwitch: true,
-                      state: { .init(on: palette.enabled, subtitle: palette.subtitle) },
-                      action: palette.toggle))
-        add(ModuleRow(icon: symbol("keyboard"), title: "Sons du clavier", hasSwitch: true,
-                      state: { .init(on: frappe.enabled, subtitle: frappe.subtitle) },
-                      action: frappe.toggle))
+        let tiles = [
+            TileRow(
+                Tile(icon: symbol("cup.and.saucer.fill"), title: "Rester éveillé",
+                     state: { .init(on: keepAwake.active, subtitle: "Capot ouvert") },
+                     action: keepAwake.toggle),
+                Tile(icon: symbol("backpack"), title: "Sac à dos",
+                     state: { .init(on: backpack.active, subtitle: backpack.savesPower ? "Énergie réduite" : "Capot fermé") },
+                     action: backpack.toggle)),
+            TileRow(
+                Tile(icon: symbol("sun.max.fill"), title: "Luminosité",
+                     state: { .init(on: extraBrightness.enabled, subtitle: extraBrightness.subtitle,
+                                    alert: extraBrightness.status == .hot) },
+                     action: extraBrightness.toggle),
+                Tile(icon: MirrorTool.icon(size: 16), title: "Se voir", closesMenu: true,
+                     // « Caméra du moniteur Studio Display » ne tient pas dans une tuile.
+                     state: { .init(subtitle: mirror.cameraName?.replacingOccurrences(of: "Caméra du moniteur ", with: "")) },
+                     action: mirror.openAfterMenu)),
+        ]
+        let tools = [
+            ToolRow(icon: symbol("figure.seated.side.right"), title: "Posture", first: true,
+                    state: { .init(on: posture.enabled, subtitle: posture.subtitle, alert: posture.needsAttention) },
+                    action: posture.toggle,
+                    settings: { posture.enabled ? submenu(posture.settingsItems() + [mirror.cameraItem()].compactMap { $0 }) : nil }),
+            ToolRow(icon: symbol(casque.inCall ? "waveform.and.mic" : "airpodsmax"), title: "Micro du Mac hors appel",
+                    state: { .init(on: casque.enabled, subtitle: casque.subtitle) },
+                    action: casque.toggle),
+            ToolRow(icon: symbol("doc.on.clipboard"), title: "Presse-papiers",
+                    state: { .init(on: palette.enabled, subtitle: palette.subtitle, alert: palette.needsAccess) },
+                    action: palette.toggle,
+                    settings: {
+                        let history = palette.historyMenu()
+                        for item in palette.accessItems().reversed() { history.insertItem(item, at: 0) }
+                        return history
+                    }),
+            ToolRow(icon: symbol("keyboard"), title: "Sons du clavier", last: true,
+                    state: { .init(on: frappe.enabled, subtitle: frappe.subtitle, alert: frappe.needsAccess) },
+                    action: frappe.toggle,
+                    settings: { frappe.enabled ? frappe.soundsMenu() : nil }),
+        ]
+        for row in tiles + tools { menu.addItem(row.item()) }
 
         menu.addItem(.separator())
-        add(SectionHeaderView("Réglages"))
-        mirror.settingsItems().forEach(menu.addItem)
-        posture.settingsItems().forEach(menu.addItem)
-        palette.settingsItems().forEach(menu.addItem)
-        frappe.settingsItems().forEach(menu.addItem)
-        let monitor = NSMenuItem(title: "Moniteur d'activité", action: #selector(VitalsTool.openActivityMonitor), keyEquivalent: "")
-        monitor.target = vitals
-        monitor.image = NSImage(systemSymbolName: "chart.bar.xaxis", accessibilityDescription: nil)
-        menu.addItem(monitor)
-
-        menu.addItem(.separator())
-        let login = item("Ouvrir à la connexion", #selector(toggleLoginItem))
-        login.state = SMAppService.mainApp.status == .enabled ? .on : .off
-        menu.addItem(login)
+        let settings = NSMenuItem(title: "Réglages de Tray", action: nil, keyEquivalent: "")
+        settings.submenu = appSettings()
+        menu.addItem(settings)
         menu.addItem(item("Quitter Tray", #selector(quitClicked)))
     }
 
-    private func add(_ view: NSView) {
-        let entry = NSMenuItem()
-        entry.view = view
-        menu.addItem(entry)
+    func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) { highlightRows(of: menu, item) }
+
+    /// Ce qui n'appartient à aucune rangée : le miroir, qui n'est qu'une tuile, et l'app elle-même.
+    private func appSettings() -> NSMenu {
+        let monitor = NSMenuItem(title: "Moniteur d'activité", action: #selector(VitalsTool.openActivityMonitor), keyEquivalent: "")
+        monitor.target = vitals
+        monitor.image = NSImage(systemSymbolName: "chart.bar.xaxis", accessibilityDescription: nil)
+        let login = item("Ouvrir à la connexion", #selector(toggleLoginItem))
+        login.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        return submenu(mirror.settingsItems() + [.separator(), palette.cleaningItem(), monitor, .separator(), login])
     }
 
     private func symbol(_ name: String) -> NSImage {
@@ -177,6 +187,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             .joined(separator: ", ")
         statusItem.button?.image = image
     }
+}
+
+private func submenu(_ items: [NSMenuItem]) -> NSMenu {
+    let menu = NSMenu()
+    items.forEach(menu.addItem)
+    return menu
 }
 
 let app = NSApplication.shared

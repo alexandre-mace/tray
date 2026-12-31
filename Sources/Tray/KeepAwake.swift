@@ -9,8 +9,6 @@ final class KeepAwake {
 
     var active: Bool { activity != nil }
 
-    var subtitle: String { active ? "Écran et Mac éveillés, capot ouvert" : "Empêcher la veille, capot ouvert" }
-
     func toggle() {
         if let activity {
             ProcessInfo.processInfo.endActivity(activity)

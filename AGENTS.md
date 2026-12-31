@@ -17,13 +17,15 @@ petites pour un dépôt :
   GitHub (branche `main`). Un changement dans un outil arrive dans Tray en reconstruisant Tray.
 - **Le contrat d'un outil** : une classe `<Outil>Tool` dans le module `<Outil>Kit`, avec
   `start()`, `onChange` et `menuItems()` (le menu de l'app autonome), sans élément de barre des
-  menus. Pour Tray, elle expose aussi son état (`active` ou `enabled`, `subtitle`) et son action
-  (`toggle()`, `openAfterMenu()`). Backpack a aussi `stop()`, à appeler en quittant pour
+  menus. Pour Tray, elle expose aussi son état (`active` ou `enabled`, `subtitle`), son action
+  (`toggle()`, `openAfterMenu()`) et ses réglages (`settingsItems()`, ou un menu par sujet). Backpack a aussi `stop()`, à appeler en quittant pour
   rétablir la veille. Pas de protocole commun : il faudrait un neuvième dépôt que les sept
   importent.
-- **Le menu** suit les menus Son et Bluetooth de macOS (`Sources/Tray/Rows.swift`) : un titre en
-  gras, une rangée par outil avec sa pastille ronde (bleue quand l'outil est actif) et son
-  interrupteur, puis les réglages. Relancer Tray (`open -a Tray`) ouvre le menu : c'est aussi
+- **Le menu** est rangé comme le Centre de contrôle d'iOS (`Sources/Tray/Rows.swift`), dans un `NSMenu` :
+  les mesures, des tuiles pour ce qu'on déclenche sur le moment, une rangée à interrupteur par
+  outil qui tourne seul. Les réglages d'un outil sont le sous-menu de sa rangée ; « Réglages de
+  Tray » ne garde que ceux qui n'ont pas de rangée. L'orange signale ce qui demande une action
+  (posture à corriger, autorisation manquante). Tout s'atteint aussi aux flèches, Espace bascule. Relancer Tray (`open -a Tray`) ouvre le menu : c'est aussi
   le moyen de le capturer.
 - **L'icône** est celle de Vitals (CPU, RAM, température), avec à sa droite la tasse quand la
   veille est empêchée, le soleil quand la luminosité est poussée, le sac plein en mode sac à dos
