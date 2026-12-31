@@ -1,11 +1,12 @@
-// Tray : les outils de la barre des menus (Vitals, Backpack, Mirror, Casque, Posture, Palette) sous une seule
-// icône. Chaque outil vit dans son dépôt et y garde son app autonome ; Tray les assemble.
+// Tray : les outils de la barre des menus (Vitals, Backpack, Mirror, Casque, Posture, Palette, Frappe) sous une
+// seule icône. Chaque outil vit dans son dépôt et y garde son app autonome ; Tray les assemble.
 // L'icône reste celle de Vitals, un affichage permanent, avec à côté la tasse quand la veille est
 // empêchée, le soleil quand la luminosité est poussée, le sac à dos quand le mode sac à dos est
 // actif et une personne assise quand la posture est à corriger.
 import AppKit
 import BackpackKit
 import CasqueKit
+import FrappeKit
 import MirrorKit
 import PaletteKit
 import PostureKit
@@ -21,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let casque = CasqueTool()
     private let posture = PostureTool()
     private let palette = PaletteTool()
+    private let frappe = FrappeTool()
     private let keepAwake = KeepAwake()
     private let extraBrightness = ExtraBrightness()
 
@@ -31,7 +33,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Un seul réglage de caméra pour les deux outils. À brancher avant `posture.start`.
         posture.hostCameraID = { [mirror] in mirror.cameraID }
         mirror.onCameraChange = { [posture] in posture.cameraChanged() }
-        for tool in [vitals.start, backpack.start, casque.start, posture.start, palette.start] { tool() }
+        // Le micro du Mac entendrait les touches. À brancher avant `casque.start`, un appel peut être en cours.
+        casque.onChange = { [casque, frappe] in frappe.muted = casque.inCall }
+        for tool in [vitals.start, backpack.start, casque.start, posture.start, palette.start, frappe.start] { tool() }
         vitals.onChange = { [weak self] in self?.refreshIcon() }
         backpack.onChange = { [weak self] in self?.refreshIcon() }
         posture.onChange = { [weak self] in self?.refreshIcon() }
@@ -63,7 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add(vitals.card(width: rowWidth))
         menu.addItem(.separator())
 
-        let backpack = backpack, mirror = mirror, casque = casque, posture = posture, palette = palette, keepAwake = keepAwake
+        let backpack = backpack, mirror = mirror, casque = casque, posture = posture, palette = palette, frappe = frappe, keepAwake = keepAwake
         let extraBrightness = extraBrightness
         add(ModuleRow(icon: symbol("cup.and.saucer.fill"), title: "Rester éveillé", hasSwitch: true,
                       state: { .init(on: keepAwake.active, subtitle: keepAwake.subtitle) },
@@ -87,12 +91,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add(ModuleRow(icon: symbol("doc.on.clipboard"), title: "Garder le presse-papiers", hasSwitch: true,
                       state: { .init(on: palette.enabled, subtitle: palette.subtitle) },
                       action: palette.toggle))
+        add(ModuleRow(icon: symbol("keyboard"), title: "Sons du clavier", hasSwitch: true,
+                      state: { .init(on: frappe.enabled, subtitle: frappe.subtitle) },
+                      action: frappe.toggle))
 
         menu.addItem(.separator())
         add(SectionHeaderView("Réglages"))
         mirror.settingsItems().forEach(menu.addItem)
         posture.settingsItems().forEach(menu.addItem)
         palette.settingsItems().forEach(menu.addItem)
+        frappe.settingsItems().forEach(menu.addItem)
         let monitor = NSMenuItem(title: "Moniteur d'activité", action: #selector(VitalsTool.openActivityMonitor), keyEquivalent: "")
         monitor.target = vitals
         monitor.image = NSImage(systemSymbolName: "chart.bar.xaxis", accessibilityDescription: nil)

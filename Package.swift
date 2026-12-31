@@ -16,7 +16,7 @@ func tool(_ name: String) -> Package.Dependency {
 let package = Package(
     name: "tray",
     platforms: [.macOS("14.4")],
-    dependencies: ["vitals", "backpack", "mirror", "casque", "posture", "palette"].map(tool),
+    dependencies: ["vitals", "backpack", "mirror", "casque", "posture", "palette", "frappe"].map(tool),
     targets: [
         .executableTarget(name: "Tray", dependencies: [
             .product(name: "VitalsKit", package: "vitals"),
@@ -25,6 +25,7 @@ let package = Package(
             .product(name: "CasqueKit", package: "casque"),
             .product(name: "PostureKit", package: "posture"),
             .product(name: "PaletteKit", package: "palette"),
+            .product(name: "FrappeKit", package: "frappe"),
         ]),
         .testTarget(name: "TrayTests", dependencies: ["Tray"]),
     ]

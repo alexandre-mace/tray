@@ -1,7 +1,7 @@
 # Tray
 
 App de barre des menus qui regroupe les outils sous une seule icône : Vitals, Backpack, Mirror,
-Casque, Posture et Palette. Chaque outil vit dans son dépôt (`~/dev/alex/<outil>`), où il garde son app
+Casque, Posture, Palette et Frappe. Chaque outil vit dans son dépôt (`~/dev/alex/<outil>`), où il garde son app
 autonome ; Tray ne fait que les assembler (`Sources/Tray/main.swift`). Deux exceptions, trop
 petites pour un dépôt :
 
@@ -19,7 +19,7 @@ petites pour un dépôt :
   `start()`, `onChange` et `menuItems()` (le menu de l'app autonome), sans élément de barre des
   menus. Pour Tray, elle expose aussi son état (`active` ou `enabled`, `subtitle`) et son action
   (`toggle()`, `openAfterMenu()`). Backpack a aussi `stop()`, à appeler en quittant pour
-  rétablir la veille. Pas de protocole commun : il faudrait un huitième dépôt que les six
+  rétablir la veille. Pas de protocole commun : il faudrait un neuvième dépôt que les sept
   importent.
 - **Le menu** suit les menus Son et Bluetooth de macOS (`Sources/Tray/Rows.swift`) : un titre en
   gras, une rangée par outil avec sa pastille ronde (bleue quand l'outil est actif) et son
@@ -33,6 +33,7 @@ petites pour un dépôt :
   (`UserDefaults(suiteName: "local.mirror")`…) : ils sont les mêmes dans les deux apps.
 - **Palette** s'ouvre par ses raccourcis (⌘ Espace, ⌃⌥V, ⌃⌥E, ⌃⌥L, ⌃⌥T, ⌃⌥C), jamais par le menu, qui n'a que
   l'interrupteur de l'historique et ses réglages. `build-app.sh` copie ses ressources.
+- **Frappe** se tait pendant un appel : `casque.onChange` met son `muted`. Ses sons sont sur le Mac, pas dans l'app.
 - **La caméra** se règle une fois, dans l'entrée « Caméra » de Mirror, et Posture la suit
   (`hostCameraID`), sauf l'iPhone. L'accès est demandé au nom de Tray, comme celui aux capteurs des AirPods.
 - **La signature** : `Tools/make-certificate.sh`, à lancer une fois par Mac, crée le certificat « Tray local ».
